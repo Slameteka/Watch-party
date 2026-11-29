@@ -30,5 +30,5 @@ output "rest_api_role_arn" {
 
 output "custom_domain_name" {
   description = "Custom domain name configured for the HTTP API"
-  value       = var.acm_certificate_arn != null ? aws_apigatewayv2_domain_name.api[0].domain_name : null
+  value       = var.enable_custom_domain ? aws_apigatewayv2_domain_name.api[0].domain_name : null
 }

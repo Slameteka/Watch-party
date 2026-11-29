@@ -130,13 +130,20 @@ resource "aws_apigatewayv2_stage" "default" {
 
 # Custom Domain Name: api.<app_domain> (Optional)
 resource "aws_apigatewayv2_domain_name" "api" {
-  count       = var.acm_certificate_arn != null ? 1 : 0
+  count       = var.enable_custom_domain ? 1 : 0
   domain_name = "api.${var.app_domain}"
 
   domain_name_configuration {
     certificate_arn = var.acm_certificate_arn
     endpoint_type   = "REGIONAL"
     security_policy = "TLS_1_2"
+  }
+
+  lifecycle {
+    precondition {
+      condition     = var.acm_certificate_arn != null && var.acm_certificate_arn != ""
+      error_message = "acm_certificate_arn must be provided when enable_custom_domain is true."
+    }
   }
 
   tags = merge(
@@ -150,7 +157,7 @@ resource "aws_apigatewayv2_domain_name" "api" {
 
 # API Mapping for Custom Domain
 resource "aws_apigatewayv2_api_mapping" "api" {
-  count       = var.acm_certificate_arn != null ? 1 : 0
+  count       = var.enable_custom_domain ? 1 : 0
   api_id      = aws_apigatewayv2_api.http.id
   domain_name = aws_apigatewayv2_domain_name.api[0].id
   stage       = aws_apigatewayv2_stage.default.id
@@ -158,7 +165,7 @@ resource "aws_apigatewayv2_api_mapping" "api" {
 
 # Route 53 A Alias Record for api.<app_domain>
 resource "aws_route53_record" "api" {
-  count   = (var.route53_zone_id != null && var.acm_certificate_arn != null) ? 1 : 0
+  count   = var.enable_custom_domain ? 1 : 0
   zone_id = var.route53_zone_id
   name    = "api.${var.app_domain}"
   type    = "A"
@@ -167,5 +174,12 @@ resource "aws_route53_record" "api" {
     name                   = aws_apigatewayv2_domain_name.api[0].domain_name_configuration[0].target_domain_name
     zone_id                = aws_apigatewayv2_domain_name.api[0].domain_name_configuration[0].hosted_zone_id
     evaluate_target_health = false
+  }
+
+  lifecycle {
+    precondition {
+      condition     = var.route53_zone_id != null && var.route53_zone_id != ""
+      error_message = "route53_zone_id must be provided when enable_custom_domain is true."
+    }
   }
 }

@@ -31,6 +31,25 @@ Aturan:
 - Biaya bulan berjalan: $__ | Sisa credits: $__ | Alert budget terakhir: __%
 ```
 
+## 2026-11-29 (Minggu)
+
+**Selesai**
+- [Platform] Menambah sertifikat ACM regional `ap-southeast-1` (`api.` dan `ws.`) di modul `dns` beserta validasi DNS Route 53, mengekspor `cloudfront_public_key_id` dari modul `edge`, serta mengaktifkan wiring custom domain `api.`/`ws.` dan `CLOUDFRONT_KEY_PAIR_ID` di `envs/prod` (`fix/ws-custom-domain-and-cf-key`).
+- [Backend] Menyatukan resolver endpoint WebSocket Management API di `core/broadcast/gateway.py` (`resolve_ws_management_endpoint`) agar `ws_connect`, `ws_disconnect`, dan `ws_message` memakai `WS_MANAGEMENT_ENDPOINT` saat client terhubung lewat custom domain `ws.`.
+
+**Keputusan + alasan**
+- Memisahkan flag statis `enable_custom_domain` (`bool`) dari nilai computed `acm_certificate_arn` dan `route53_zone_id` untuk kontrol `count` di modul `api` dan `realtime` (dilengkapi `lifecycle { precondition }`) — menghindari error `Invalid count argument` saat ARN sertifikat atau zone ID belum ada di state (`(known after apply)`).
+- Tetap memakai Same-Origin CloudFront (`https://watchparty.chescloud.my.id`) untuk request REST SPA sambil mengaktifkan domain `api.` dan `ws.` sesuai ADR-0006 — mencegah hambatan cross-origin pada signed cookies `CloudFront-*` sekaligus memperbaiki error `NXDOMAIN` pada WebSocket.
+- Handler `ws_*` memprioritaskan `WS_MANAGEMENT_ENDPOINT` dibanding `requestContext.domainName` — mencegah kegagalan panggilan `@connections` saat client memakai custom domain `ws.`.
+
+**Blocker**
+- Menunggu rebuild paket Lambda (`backend/dist/*.zip`) dan eksekusi `terraform plan`/`apply` di AWS produksi.
+
+**Berikutnya**
+- [Platform] Review `terraform plan`, terapkan `terraform apply`, dan uji E2E koneksi WebSocket, signed cookies HLS, chat, serta LiveKit di produksi.
+
+---
+
 ## 2026-11-25 (Rabu)
 
 **Selesai**

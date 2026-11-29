@@ -113,6 +113,12 @@ variable "acm_certificate_arn" {
   default     = null
 }
 
+variable "enable_custom_domain" {
+  description = "Whether to create API Gateway custom domain and Route 53 alias record"
+  type        = bool
+  default     = false
+}
+
 variable "tags" {
   description = "Additional tags to apply to resources"
   type        = map(string)

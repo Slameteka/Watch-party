@@ -20,7 +20,7 @@ output "ws_management_endpoint" {
 
 output "custom_domain_name" {
   description = "Custom domain name configured for WebSocket API"
-  value       = var.acm_certificate_arn != null ? aws_apigatewayv2_domain_name.ws[0].domain_name : null
+  value       = var.enable_custom_domain ? aws_apigatewayv2_domain_name.ws[0].domain_name : null
 }
 
 output "ws_authorizer_lambda_arn" {

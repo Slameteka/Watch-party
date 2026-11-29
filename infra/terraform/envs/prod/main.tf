@@ -39,6 +39,9 @@ module "realtime" {
   connections_table_name = module.data.connections_table_name
   connections_table_arn  = module.data.connections_table_arn
   room_max_participants  = var.room_max_participants
+  enable_custom_domain   = true
+  route53_zone_id        = module.dns.zone_id
+  acm_certificate_arn    = module.dns.regional_acm_certificate_arn
   lambda_zip_path        = local.lambda_zip
   tags                   = var.tags
 }
@@ -58,8 +61,12 @@ module "api" {
   cognito_endpoint       = module.auth.user_pool_endpoint
   cognito_client_id      = module.auth.user_pool_client_id
   room_max_participants  = var.room_max_participants
+  cloudfront_key_pair_id = module.edge.cloudfront_public_key_id
   ws_management_endpoint = module.realtime.ws_management_endpoint
   ws_execution_arn       = module.realtime.websocket_api_execution_arn
+  enable_custom_domain   = true
+  route53_zone_id        = module.dns.zone_id
+  acm_certificate_arn    = module.dns.regional_acm_certificate_arn
   lambda_zip_path        = local.lambda_zip
   tags                   = var.tags
 }
