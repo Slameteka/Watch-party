@@ -31,6 +31,42 @@ Aturan:
 - Biaya bulan berjalan: $__ | Sisa credits: $__ | Alert budget terakhir: __%
 ```
 
+## 2026-11-29 (Minggu)
+
+**Selesai**
+- [FE-Layout] Menambah dukungan video chat lokal di mock server: route `POST /rooms/{roomId}/rtc-token` menerbitkan JWT LiveKit (HS256) sesuai `docs/contracts/openapi.yaml` — `identity` = participantId, `room` = roomId, grant `roomJoin`/`canPublish`/`canSubscribe` tanpa `canPublishData`, TTL 10 menit. Selftest bertambah 1 langkah (23 langkah, semua lulus).
+- [FE-Layout] Mock sekarang membalas `404 NOT_FOUND` (JSON) untuk route tak dikenal; sebelumnya membalas 200 teks biasa sehingga kegagalan `rtc-token` tidak terlihat. README mock menjelaskan cara menjalankan `livekit-server --dev` dan variabel `MOCK_LIVEKIT_*`.
+- [FE-Layout] Verifikasi di browser: `rtc-token` diterima, LiveKit tersambung, tombol mic/kamera aktif, dan tile peserta muncul. Pesan "Izin mikrofon ditolak oleh browser" muncul saat izin tidak diberikan — penanganan graceful tetap benar.
+
+**Keputusan + alasan**
+- LiveKit dev server dijalankan di luar repo (`livekit-server --dev`, kredensial `devkey`/`secret`) dan tidak di-commit — binary ±55 MB dan khusus mesin developer; mock bisa diarahkan ke instance lain lewat `MOCK_LIVEKIT_*`.
+- Tidak menyentuh `CenterTheater` atau komponen video lain; perubahan hanya di `frontend/mock-server/` agar batas kerja FE-Player tetap dihormati.
+
+**Blocker**
+- Tidak ada.
+
+**Berikutnya**
+- [FE-Layout] Uji video chat dua perangkat di lokal (terima izin mic/kamera di browser) dan uji ulang di produksi setelah login Cognito.
+
+---
+
+## 2026-11-26 (Kamis)
+
+**Selesai**
+- [FE-Layout] Menyinkronkan `main` lokal ke `origin/main` (`c11b04a`, PR #19) dan memakai UI baru apa adanya: lobby/teater dengan `WatchPlayer` HLS, `ChatSidebar`, `VideoGrid`, `MediaControls`, `ReactionPicker`, serta alur buat/gabung ruang dan Cognito PKCE. Verifikasi: `tsc` bersih, `oxlint` bersih, 70 unit test Vitest lulus, `vite build` sukses.
+- [FE-Layout] Kerja lokal 19 Nov (homescreen `frontend/src/home/HomeScreen.tsx` + perubahan `App.tsx`/`LeftSidebar.tsx`) disimpan di branch `backup/fe-home-2026-11-19` (commit `5a4b525`) dan tidak dipakai di `main`.
+
+**Keputusan + alasan**
+- Memakai versi `main` (PR #19) apa adanya — sudah mencakup player HLS, chat, video chat LiveKit, dan alur ruang yang nyata, serta tidak memuat unsur musik; homescreen lokal belum punya tempat di arsitektur baru.
+
+**Blocker**
+- Tidak ada.
+
+**Berikutnya**
+- [FE-Layout] Menunggu keputusan apakah layar Beranda (homescreen) akan diintegrasikan sebagai tampilan awal di `App.tsx` versi baru.
+
+---
+
 ## 2026-11-25 (Rabu)
 
 **Selesai**
