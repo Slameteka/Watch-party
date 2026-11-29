@@ -48,27 +48,30 @@ module "realtime" {
 
 # 4. Modul API: HTTP API Gateway & REST Lambda Function
 module "api" {
-  source                 = "../../modules/api"
-  project_name           = var.project_name
-  env                    = var.env
-  aws_region             = var.aws_region
-  app_domain             = var.app_domain
-  main_table_name        = module.data.main_table_name
-  main_table_arn         = module.data.main_table_arn
-  connections_table_name = module.data.connections_table_name
-  connections_table_arn  = module.data.connections_table_arn
-  cognito_user_pool_id   = module.auth.user_pool_id
-  cognito_endpoint       = module.auth.user_pool_endpoint
-  cognito_client_id      = module.auth.user_pool_client_id
-  room_max_participants  = var.room_max_participants
-  cloudfront_key_pair_id = module.edge.cloudfront_public_key_id
-  ws_management_endpoint = module.realtime.ws_management_endpoint
-  ws_execution_arn       = module.realtime.websocket_api_execution_arn
-  enable_custom_domain   = true
-  route53_zone_id        = module.dns.zone_id
-  acm_certificate_arn    = module.dns.regional_acm_certificate_arn
-  lambda_zip_path        = local.lambda_zip
-  tags                   = var.tags
+  source                      = "../../modules/api"
+  project_name                = var.project_name
+  env                         = var.env
+  aws_region                  = var.aws_region
+  app_domain                  = var.app_domain
+  main_table_name             = module.data.main_table_name
+  main_table_arn              = module.data.main_table_arn
+  connections_table_name      = module.data.connections_table_name
+  connections_table_arn       = module.data.connections_table_arn
+  cognito_user_pool_id        = module.auth.user_pool_id
+  cognito_endpoint            = module.auth.user_pool_endpoint
+  cognito_client_id           = module.auth.user_pool_client_id
+  room_max_participants       = var.room_max_participants
+  cloudfront_key_pair_id      = module.edge.cloudfront_public_key_id
+  livekit_url                 = module.rtc.rtc_url
+  livekit_api_key_ssm_name    = module.rtc.livekit_api_key_ssm_name
+  livekit_api_secret_ssm_name = module.rtc.livekit_api_secret_ssm_name
+  ws_management_endpoint      = module.realtime.ws_management_endpoint
+  ws_execution_arn            = module.realtime.websocket_api_execution_arn
+  enable_custom_domain        = true
+  route53_zone_id             = module.dns.zone_id
+  acm_certificate_arn         = module.dns.regional_acm_certificate_arn
+  lambda_zip_path             = local.lambda_zip
+  tags                        = var.tags
 }
 
 # 5. Modul DNS: Route 53 Hosted Zone & ACM Certificate di us-east-1

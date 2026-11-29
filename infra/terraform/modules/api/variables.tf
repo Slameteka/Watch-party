@@ -83,6 +83,18 @@ variable "livekit_url" {
   default     = ""
 }
 
+variable "livekit_api_key_ssm_name" {
+  description = "SSM parameter name for LiveKit API key (defaults to legacy path if empty)"
+  type        = string
+  default     = ""
+}
+
+variable "livekit_api_secret_ssm_name" {
+  description = "SSM parameter name for LiveKit API secret (defaults to legacy path if empty)"
+  type        = string
+  default     = ""
+}
+
 variable "ws_management_endpoint" {
   description = "WebSocket management endpoint URL for sending messages to connections"
   type        = string

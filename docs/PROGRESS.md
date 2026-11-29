@@ -36,8 +36,11 @@ Aturan:
 **Selesai**
 - [Platform] Menambah sertifikat ACM regional `ap-southeast-1` (`api.` dan `ws.`) di modul `dns` beserta validasi DNS Route 53, mengekspor `cloudfront_public_key_id` dari modul `edge`, serta mengaktifkan wiring custom domain `api.`/`ws.` dan `CLOUDFRONT_KEY_PAIR_ID` di `envs/prod` (`fix/ws-custom-domain-and-cf-key`).
 - [Backend] Menyatukan resolver endpoint WebSocket Management API di `core/broadcast/gateway.py` (`resolve_ws_management_endpoint`) agar `ws_connect`, `ws_disconnect`, dan `ws_message` memakai `WS_MANAGEMENT_ENDPOINT` saat client terhubung lewat custom domain `ws.`.
+- [Backend/Media/Platform] Membatasi fallback `DEFAULT_CATALOG_ITEMS` agar tidak aktif di mode AWS Lambda (`rest_api`), menambah verifikasi S3 (`head_object`) pada `publish_media.py register`, menambah behavior CloudFront `/posters/*` di modul `edge`, serta menyambungkan `LIVEKIT_API_KEY_NAME` dan `LIVEKIT_API_SECRET_NAME` modul `api` ke output modul `rtc` (`/watchparty/prod/livekit/*`).
 
 **Keputusan + alasan**
+- Fallback `DEFAULT_CATALOG_ITEMS` hanya berlaku di mode lokal/unit test (non-Lambda) — mencegah katalog produksi menampilkan film yang file HLS-nya belum terunggah ke S3 (`manifestLoadError`).
+- Modul `api` membaca parameter SSM LiveKit dari output modul `rtc` (`/watchparty/prod/livekit/api_key` dan `api_secret`) — menyamakan signing key token dengan instance EC2 LiveKit yang sudah berjalan tanpa me-recreate instance.
 - Memisahkan flag statis `enable_custom_domain` (`bool`) dari nilai computed `acm_certificate_arn` dan `route53_zone_id` untuk kontrol `count` di modul `api` dan `realtime` (dilengkapi `lifecycle { precondition }`) — menghindari error `Invalid count argument` saat ARN sertifikat atau zone ID belum ada di state (`(known after apply)`).
 - Tetap memakai Same-Origin CloudFront (`https://watchparty.chescloud.my.id`) untuk request REST SPA sambil mengaktifkan domain `api.` dan `ws.` sesuai ADR-0006 — mencegah hambatan cross-origin pada signed cookies `CloudFront-*` sekaligus memperbaiki error `NXDOMAIN` pada WebSocket.
 - Handler `ws_*` memprioritaskan `WS_MANAGEMENT_ENDPOINT` dibanding `requestContext.domainName` — mencegah kegagalan panggilan `@connections` saat client memakai custom domain `ws.`.

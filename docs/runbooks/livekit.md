@@ -6,7 +6,7 @@ Contoh di bawah memakai `PROJECT_NAME=watchparty`, `ENV_NAME=prod`, `AWS_REGION=
 
 ## 1. Prasyarat sebelum apply
 
-- [ ] Parameter SSM `/watchparty/prod/livekit-api-key` dan `/watchparty/prod/livekit-api-secret` sudah ada ([bootstrap.md §7](bootstrap.md#7-secret-di-ssm-parameter-store)).
+- [ ] Parameter SSM `/watchparty/prod/livekit/api_key` dan `/watchparty/prod/livekit/api_secret` terkelola otomatis oleh modul `rtc` (`modules/rtc`) dan diteruskan ke modul `api`.
 - [ ] Delegasi DNS `watchparty.chescloud.my.id` aktif (`dig NS` menampilkan NS Route 53).
 - [ ] `module "rtc"` sudah di-wiring di `envs/prod`, dan `module "api"` memakai `livekit_url = module.rtc.livekit_url`.
 - [ ] Untuk akses shell: role kamu punya `ssm:StartSession` ke instance ini, dan [Session Manager plugin](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html) terpasang di laptop.
@@ -61,9 +61,9 @@ WORKDIR="$(mktemp -d)"; cd "$WORKDIR"
 printf 'API%s' "$(openssl rand -hex 8)" > livekit-api-key
 openssl rand -base64 48 | tr -d '\n' > livekit-api-secret
 aws ssm put-parameter --region ap-southeast-1 --type SecureString --overwrite \
-  --name /watchparty/prod/livekit-api-key --value file://livekit-api-key
+  --name /watchparty/prod/livekit/api_key --value file://livekit-api-key
 aws ssm put-parameter --region ap-southeast-1 --type SecureString --overwrite \
-  --name /watchparty/prod/livekit-api-secret --value file://livekit-api-secret
+  --name /watchparty/prod/livekit/api_secret --value file://livekit-api-secret
 cd - && rm -rf "$WORKDIR"
 ```
 
@@ -87,9 +87,9 @@ Jalankan dari laptop dengan [LiveKit CLI](https://docs.livekit.io/reference/deve
 ```bash
 export LIVEKIT_URL=wss://rtc.watchparty.chescloud.my.id
 export LIVEKIT_API_KEY="$(aws ssm get-parameter --region ap-southeast-1 --with-decryption \
-  --name /watchparty/prod/livekit-api-key --query Parameter.Value --output text)"
+  --name /watchparty/prod/livekit/api_key --query Parameter.Value --output text)"
 export LIVEKIT_API_SECRET="$(aws ssm get-parameter --region ap-southeast-1 --with-decryption \
-  --name /watchparty/prod/livekit-api-secret --query Parameter.Value --output text)"
+  --name /watchparty/prod/livekit/api_secret --query Parameter.Value --output text)"
 lk perf load-test --room loadtest-10 --video-publishers 8 --audio-publishers 8 \
   --subscribers 2 --video-resolution medium --layout 3x3 --duration 5m
 unset LIVEKIT_API_KEY LIVEKIT_API_SECRET
