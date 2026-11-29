@@ -1,6 +1,7 @@
 """ApiGatewayManagementApi broadcast helper with automatic pruning of 410 Gone connections."""
 
 import json
+from os import getenv
 from typing import Any
 
 import boto3
@@ -11,6 +12,22 @@ from core.models.websocket import WsEnvelope
 from core.repository.connection_repo import ConnectionRepository
 
 _apigw_clients: dict[str, Any] = {}
+
+
+def resolve_ws_management_endpoint(event: dict[str, Any]) -> str:
+    """Resolves the API Gateway Management API callback endpoint.
+
+    Prefers WS_MANAGEMENT_ENDPOINT injected by Terraform so calls continue
+    targeting execute-api even when clients connect through custom domain ws.<app_domain>.
+    """
+    configured = getenv("WS_MANAGEMENT_ENDPOINT")
+    if configured:
+        return configured
+
+    req_context = event["requestContext"]
+    domain = req_context["domainName"]
+    stage = req_context["stage"]
+    return f"https://{domain}/{stage}"
 
 
 def get_apigw_client(endpoint_url: str):

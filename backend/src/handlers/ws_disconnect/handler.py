@@ -4,7 +4,7 @@ from typing import Any
 
 from aws_lambda_powertools import Logger
 
-from core.broadcast.gateway import broadcast_to_room
+from core.broadcast.gateway import broadcast_to_room, resolve_ws_management_endpoint
 from core.models.websocket import (
     MsgParticipantLeft,
     MsgParticipantUpdated,
@@ -20,12 +20,6 @@ conn_repo = ConnectionRepository()
 room_repo = RoomRepository()
 
 
-def get_apigw_endpoint(event: dict[str, Any]) -> str:
-    domain = event["requestContext"]["domainName"]
-    stage = event["requestContext"]["stage"]
-    return f"https://{domain}/{stage}"
-
-
 def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
     connection_id = event["requestContext"]["connectionId"]
 
@@ -34,7 +28,7 @@ def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
     if not should_broadcast or not room_id or not participant_id:
         return {"statusCode": 200, "body": "Disconnected"}
 
-    endpoint_url = get_apigw_endpoint(event)
+    endpoint_url = resolve_ws_management_endpoint(event)
     now_ms = current_epoch_ms()
 
     if is_host:

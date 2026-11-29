@@ -71,6 +71,21 @@ output "acm_certificate_arn" {
   value       = module.dns.acm_certificate_arn
 }
 
+output "regional_acm_certificate_arn" {
+  description = "ARN Sertifikat SSL ACM regional di ap-southeast-1"
+  value       = module.dns.regional_acm_certificate_arn
+}
+
+output "api_custom_domain_name" {
+  description = "Custom domain HTTP API Gateway"
+  value       = module.api.custom_domain_name
+}
+
+output "ws_custom_domain_name" {
+  description = "Custom domain WebSocket API Gateway"
+  value       = module.realtime.custom_domain_name
+}
+
 output "cloudfront_distribution_id" {
   description = "CloudFront Distribution ID"
   value       = module.edge.cloudfront_distribution_id
@@ -94,6 +109,11 @@ output "media_bucket_name" {
 output "cloudfront_key_group_id" {
   description = "CloudFront Signed Cookies Key Group ID"
   value       = module.edge.cloudfront_key_group_id
+}
+
+output "cloudfront_public_key_id" {
+  description = "CloudFront Signed Cookies Public Key ID"
+  value       = module.edge.cloudfront_public_key_id
 }
 
 output "cloudwatch_dashboard_name" {

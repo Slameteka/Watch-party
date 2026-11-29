@@ -231,8 +231,8 @@ def get_health() -> dict[str, Any]:
 @app.get("/catalog")
 def get_catalog() -> dict[str, Any]:
     items = room_repo.get_catalog()
-    if not items:
-        # Fallback to curated default catalog if table is not yet seeded
+    if not items and not running_in_lambda():
+        # Fallback to curated default catalog only in local dev / tests
         items = DEFAULT_CATALOG_ITEMS
     return CatalogResponse(items=items).model_dump(by_alias=True)
 
@@ -242,16 +242,17 @@ def create_room() -> Response:
     raw_body = app.current_event.json_body or {}
     req = CreateRoomRequest.model_validate(raw_body)
 
-    # Check media existence in catalog
-    media = None
-    for item in DEFAULT_CATALOG_ITEMS:
-        if item.media_id == req.media_id:
-            media = item
-            break
-    if not media:
-        try:
-            media = room_repo.get_media_item(req.media_id)
-        except NotFoundError as e:
+    # Check media existence in DynamoDB catalog first; allow local fallback only outside Lambda
+    try:
+        media = room_repo.get_media_item(req.media_id)
+    except NotFoundError as e:
+        media = None
+        if not running_in_lambda():
+            media = next(
+                (item for item in DEFAULT_CATALOG_ITEMS if item.media_id == req.media_id),
+                None,
+            )
+        if not media:
             raise ValidationError(f"Media '{req.media_id}' does not exist.") from e
 
     # Extract Cognito sub from API Gateway JWT authorizer claims; fallback for local tests without authorizer

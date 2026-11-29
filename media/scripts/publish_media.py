@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 import boto3
+from botocore.exceptions import ClientError
 
 # Pinned ffmpeg build with libx264 (Fedora's ffmpeg-free has no libx264). Change = new PR.
 FFMPEG_IMAGE = "linuxserver/ffmpeg:9.0.2-cli-ls89"
@@ -508,6 +509,18 @@ def cmd_upload(args: argparse.Namespace) -> None:
     log(f"uploaded {len(plan)} files")
 
 
+def verify_s3_published(s3: Any, bucket: str, media_id: str) -> None:
+    """Ensures HLS master playlist and poster already exist in S3 before registering catalog."""
+    required_keys = (f"media/{media_id}/{MASTER_PLAYLIST}", f"posters/{media_id}.jpg")
+    for key in required_keys:
+        try:
+            s3.head_object(Bucket=bucket, Key=key)
+        except ClientError as e:
+            raise PublishError(
+                f"s3://{bucket}/{key} not found; run upload before register (or pass --skip-s3-check)"
+            ) from e
+
+
 def cmd_register(args: argparse.Namespace) -> None:
     catalog = load_catalog(args.catalog)
     entry = catalog_entry(catalog, args.media_id)
@@ -519,6 +532,9 @@ def cmd_register(args: argparse.Namespace) -> None:
         raise PublishError("--table (or MAIN_TABLE_NAME) is required")
     if not args.app_domain:
         raise PublishError("--app-domain (or APP_DOMAIN) is required")
+    if args.bucket and not args.skip_s3_check:
+        s3 = aws_session(args.profile, args.region).client("s3")
+        verify_s3_published(s3, args.bucket, args.media_id)
 
     item = build_catalog_item(entry, float(manifest["durationSec"]), args.app_domain)
     if args.dry_run:
@@ -567,6 +583,10 @@ def build_parser() -> argparse.ArgumentParser:
     p = common("register", "write the catalog item to DynamoDB")
     p.add_argument("--table", default=os.getenv("MAIN_TABLE_NAME"))
     p.add_argument("--app-domain", default=os.getenv("APP_DOMAIN"))
+    p.add_argument(
+        "--bucket", default=os.getenv("MEDIA_BUCKET"), help="verify S3 files before register"
+    )
+    p.add_argument("--skip-s3-check", action="store_true", help="skip S3 head_object check")
     aws(p)
     p.set_defaults(func=cmd_register)
     return parser

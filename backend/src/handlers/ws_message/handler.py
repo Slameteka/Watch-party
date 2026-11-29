@@ -7,7 +7,11 @@ from aws_lambda_powertools import Logger
 from pydantic import TypeAdapter
 from pydantic import ValidationError as PydanticValidationError
 
-from core.broadcast.gateway import broadcast_to_room, send_to_connection
+from core.broadcast.gateway import (
+    broadcast_to_room,
+    resolve_ws_management_endpoint,
+    send_to_connection,
+)
 from core.errors import VersionConflictError, WatchPartyError
 from core.models.common import ErrorCode, Role
 from core.models.websocket import (
@@ -39,12 +43,6 @@ conn_repo = ConnectionRepository()
 room_repo = RoomRepository()
 playback_repo = PlaybackRepository()
 client_msg_adapter = TypeAdapter(ClientMessage)
-
-
-def get_apigw_endpoint(event: dict[str, Any]) -> str:
-    domain = event["requestContext"]["domainName"]
-    stage = event["requestContext"]["stage"]
-    return f"https://{domain}/{stage}"
 
 
 def _handle_playback_command(
@@ -210,7 +208,7 @@ def _dispatch_message(
 def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
     req_context = event["requestContext"]
     connection_id = req_context["connectionId"]
-    endpoint_url = get_apigw_endpoint(event)
+    endpoint_url = resolve_ws_management_endpoint(event)
     now_ms = current_epoch_ms()
 
     # 1. Fetch connection session

@@ -273,6 +273,19 @@ resource "aws_cloudfront_distribution" "main" {
     trusted_key_groups = [aws_cloudfront_key_group.media.id]
   }
 
+  # Ordered behavior -> /posters/* (Public media thumbnails in S3-Media)
+  ordered_cache_behavior {
+    path_pattern           = "/posters/*"
+    target_origin_id       = "S3-Media"
+    viewer_protocol_policy = "redirect-to-https"
+    allowed_methods        = ["GET", "HEAD", "OPTIONS"]
+    cached_methods         = ["GET", "HEAD"]
+
+    # AWS Managed CachingOptimized Policy
+    cache_policy_id            = "658327ea-f89d-4fab-a63d-7e88639e58f6"
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.security.id
+  }
+
   dynamic "ordered_cache_behavior" {
     for_each = var.api_endpoint != null ? ["/rooms*", "/catalog"] : []
     content {

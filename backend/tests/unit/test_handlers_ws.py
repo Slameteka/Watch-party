@@ -7,6 +7,7 @@ import pytest
 from moto import mock_aws
 
 from core.auth.token import issue_room_token
+from core.broadcast.gateway import resolve_ws_management_endpoint
 from core.models.common import Role
 from core.models.room import Media
 from core.repository.connection_repo import ConnectionRepository
@@ -296,3 +297,60 @@ def test_ws_message_reaction_broadcast(sample_room_setup, mocker):
         "participantId": host.participant_id,
         "emoji": "heart",
     }
+
+
+def test_resolve_ws_management_endpoint_prefers_env(monkeypatch):
+    event = {
+        "requestContext": {
+            "domainName": "ws.watchparty.chescloud.my.id",
+            "stage": "prod",
+        }
+    }
+
+    monkeypatch.delenv("WS_MANAGEMENT_ENDPOINT", raising=False)
+    assert resolve_ws_management_endpoint(event) == "https://ws.watchparty.chescloud.my.id/prod"
+
+    monkeypatch.setenv(
+        "WS_MANAGEMENT_ENDPOINT",
+        "https://bwb0eqn7ee.execute-api.ap-southeast-1.amazonaws.com/prod",
+    )
+    assert (
+        resolve_ws_management_endpoint(event)
+        == "https://bwb0eqn7ee.execute-api.ap-southeast-1.amazonaws.com/prod"
+    )
+
+
+def test_ws_message_uses_ws_management_endpoint_env(sample_room_setup, mocker, monkeypatch):
+    room, host, _ = sample_room_setup
+    conn_repo = ConnectionRepository()
+    conn_repo.handle_connect("conn-host-env", room.room_id, host.participant_id)
+
+    monkeypatch.setenv(
+        "WS_MANAGEMENT_ENDPOINT",
+        "https://bwb0eqn7ee.execute-api.ap-southeast-1.amazonaws.com/prod",
+    )
+    mock_post = mocker.patch("core.broadcast.gateway.get_apigw_client")
+    mock_client = mocker.MagicMock()
+    mock_post.return_value = mock_client
+
+    ping_msg = {
+        "v": 1,
+        "type": "clock.ping",
+        "requestId": "req-ping-env",
+        "sentAtMs": 1700000000000,
+        "payload": {"clientSendMs": 1700000000000},
+    }
+    event = {
+        "requestContext": {
+            "connectionId": "conn-host-env",
+            "domainName": "ws.watchparty.chescloud.my.id",
+            "stage": "prod",
+        },
+        "body": json.dumps(ping_msg),
+    }
+
+    res = message_handler(event, None)
+    assert res["statusCode"] == 200
+    mock_post.assert_called_once_with(
+        "https://bwb0eqn7ee.execute-api.ap-southeast-1.amazonaws.com/prod"
+    )

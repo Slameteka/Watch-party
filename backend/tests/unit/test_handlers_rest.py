@@ -439,3 +439,75 @@ def test_rest_kick_participant_and_blocks_session(mock_aws_env, monkeypatch):
     # Guest seat is freed (connectedGuestCount == 0 -> participant_count == 0)
     summary = json.loads(lambda_handler(create_api_event("GET", f"/rooms/{room_id}"), None)["body"])
     assert summary["participantCount"] == 0
+
+
+def test_rest_catalog_strict_in_lambda(mock_aws_env, monkeypatch):
+    from core.secret_store import clear_cache
+
+    ssm = boto3.client("ssm", region_name="ap-southeast-1")
+    ssm.put_parameter(
+        Name="/watchparty/test/room-token-signing-key",
+        Value="test-secret-for-lambda-catalog-mode",
+        Type="SecureString",
+    )
+    clear_cache()
+    monkeypatch.setenv("AWS_LAMBDA_FUNCTION_NAME", "watchparty-test-rest-api")
+    monkeypatch.setenv("ROOM_TOKEN_SECRET_NAME", "/watchparty/test/room-token-signing-key")
+
+    # Empty CATALOG table returns empty list in Lambda mode (no hardcoded fallback)
+    empty_res = lambda_handler(create_api_event("GET", "/catalog"), None)
+    assert empty_res["statusCode"] == 200
+    assert json.loads(empty_res["body"]) == {"items": []}
+
+    # Creating room with unregistered media fails closed in Lambda mode
+    missing_create = lambda_handler(
+        create_api_event(
+            "POST",
+            "/rooms",
+            body={"mediaId": "tears-of-steel", "displayName": "Alice"},
+        ),
+        None,
+    )
+    assert missing_create["statusCode"] == 400
+
+    # Register only sintel in DynamoDB CATALOG -> only sintel is returned & allowed
+    table = boto3.resource("dynamodb", region_name="ap-southeast-1").Table("watchparty-test-main")
+    table.put_item(
+        Item={
+            "PK": "CATALOG",
+            "SK": "MEDIA#sintel",
+            "mediaId": "sintel",
+            "title": "Sintel",
+            "description": "Open movie",
+            "durationSec": 888,
+            "posterUrl": "https://watchparty.chescloud.my.id/posters/sintel.jpg",
+            "playbackUrl": "https://watchparty.chescloud.my.id/media/sintel/master.m3u8",
+            "license": "CC BY 3.0",
+            "attribution": "Blender Foundation",
+        }
+    )
+
+    seeded_res = lambda_handler(create_api_event("GET", "/catalog"), None)
+    assert seeded_res["statusCode"] == 200
+    items = json.loads(seeded_res["body"])["items"]
+    assert [i["mediaId"] for i in items] == ["sintel"]
+
+    ok_create = lambda_handler(
+        create_api_event(
+            "POST",
+            "/rooms",
+            body={"mediaId": "sintel", "displayName": "Alice"},
+        ),
+        None,
+    )
+    assert ok_create["statusCode"] == 201
+
+    still_missing = lambda_handler(
+        create_api_event(
+            "POST",
+            "/rooms",
+            body={"mediaId": "tears-of-steel", "displayName": "Alice"},
+        ),
+        None,
+    )
+    assert still_missing["statusCode"] == 400

@@ -38,3 +38,8 @@ output "cloudfront_key_group_id" {
   value       = aws_cloudfront_key_group.media.id
 }
 
+output "cloudfront_public_key_id" {
+  description = "ID of the CloudFront public key for signed cookies"
+  value       = aws_cloudfront_public_key.media.id
+}
+

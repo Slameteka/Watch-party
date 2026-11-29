@@ -160,13 +160,20 @@ resource "aws_apigatewayv2_stage" "ws" {
 
 # Custom Domain ws.<app_domain> (Optional)
 resource "aws_apigatewayv2_domain_name" "ws" {
-  count       = var.acm_certificate_arn != null ? 1 : 0
+  count       = var.enable_custom_domain ? 1 : 0
   domain_name = "ws.${var.app_domain}"
 
   domain_name_configuration {
     certificate_arn = var.acm_certificate_arn
     endpoint_type   = "REGIONAL"
     security_policy = "TLS_1_2"
+  }
+
+  lifecycle {
+    precondition {
+      condition     = var.acm_certificate_arn != null && var.acm_certificate_arn != ""
+      error_message = "acm_certificate_arn must be provided when enable_custom_domain is true."
+    }
   }
 
   tags = merge(
@@ -180,7 +187,7 @@ resource "aws_apigatewayv2_domain_name" "ws" {
 
 # API Mapping for Custom Domain
 resource "aws_apigatewayv2_api_mapping" "ws" {
-  count       = var.acm_certificate_arn != null ? 1 : 0
+  count       = var.enable_custom_domain ? 1 : 0
   api_id      = aws_apigatewayv2_api.ws.id
   domain_name = aws_apigatewayv2_domain_name.ws[0].id
   stage       = aws_apigatewayv2_stage.ws.id
@@ -188,7 +195,7 @@ resource "aws_apigatewayv2_api_mapping" "ws" {
 
 # Route 53 A Alias Record for ws.<app_domain>
 resource "aws_route53_record" "ws" {
-  count   = (var.route53_zone_id != null && var.acm_certificate_arn != null) ? 1 : 0
+  count   = var.enable_custom_domain ? 1 : 0
   zone_id = var.route53_zone_id
   name    = "ws.${var.app_domain}"
   type    = "A"
@@ -197,5 +204,12 @@ resource "aws_route53_record" "ws" {
     name                   = aws_apigatewayv2_domain_name.ws[0].domain_name_configuration[0].target_domain_name
     zone_id                = aws_apigatewayv2_domain_name.ws[0].domain_name_configuration[0].hosted_zone_id
     evaluate_target_health = false
+  }
+
+  lifecycle {
+    precondition {
+      condition     = var.route53_zone_id != null && var.route53_zone_id != ""
+      error_message = "route53_zone_id must be provided when enable_custom_domain is true."
+    }
   }
 }

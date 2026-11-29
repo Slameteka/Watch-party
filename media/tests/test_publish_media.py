@@ -252,3 +252,39 @@ def test_register_writes_catalog_item(tmp_path):
     assert item["title"] == "Sintel"
     assert item["durationSec"] == Decimal("8.0")
     assert item["sortOrder"] == 2
+
+
+@mock_aws
+def test_register_verifies_s3_objects_when_bucket_given(tmp_path):
+    table = create_main_table()
+    s3 = boto3.client("s3", region_name=REGION)
+    s3.create_bucket(
+        Bucket="media",
+        CreateBucketConfiguration={"LocationConstraint": REGION},
+    )
+    write_hls_tree(tmp_path)
+    argv = [
+        "register",
+        "sintel",
+        "--out-dir",
+        str(tmp_path),
+        "--table",
+        "main",
+        "--bucket",
+        "media",
+        "--app-domain",
+        "watchparty.chescloud.my.id",
+    ]
+
+    # Fails if media/sintel/master.m3u8 and posters/sintel.jpg are absent from S3
+    assert pm.main(argv) == 1
+    assert "Item" not in table.get_item(Key={"PK": "CATALOG", "SK": "MEDIA#sintel"})
+
+    # Still fails if only master.m3u8 exists without poster
+    s3.put_object(Bucket="media", Key="media/sintel/master.m3u8", Body=b"#EXTM3U\n")
+    assert pm.main(argv) == 1
+
+    # Succeeds once both S3 objects exist
+    s3.put_object(Bucket="media", Key="posters/sintel.jpg", Body=b"\xff\xd8\xff")
+    assert pm.main(argv) == 0
+    assert "Item" in table.get_item(Key={"PK": "CATALOG", "SK": "MEDIA#sintel"})

@@ -34,6 +34,29 @@ Aturan:
 ## 2026-11-29 (Minggu)
 
 **Selesai**
+- [Platform] Menambah sertifikat ACM regional `ap-southeast-1` (`api.` dan `ws.`) di modul `dns` beserta validasi DNS Route 53, mengekspor `cloudfront_public_key_id` dari modul `edge`, serta mengaktifkan wiring custom domain `api.`/`ws.` dan `CLOUDFRONT_KEY_PAIR_ID` di `envs/prod` (`fix/ws-custom-domain-and-cf-key`).
+- [Backend] Menyatukan resolver endpoint WebSocket Management API di `core/broadcast/gateway.py` (`resolve_ws_management_endpoint`) agar `ws_connect`, `ws_disconnect`, dan `ws_message` memakai `WS_MANAGEMENT_ENDPOINT` saat client terhubung lewat custom domain `ws.`.
+- [Backend/Media/Platform] Membatasi fallback `DEFAULT_CATALOG_ITEMS` agar tidak aktif di mode AWS Lambda (`rest_api`), menambah verifikasi S3 (`head_object`) pada `publish_media.py register`, menambah behavior CloudFront `/posters/*` di modul `edge`, serta me nyambungkan `LIVEKIT_API_KEY_NAME` dan `LIVEKIT_API_SECRET_NAME` modul `api` ke output modul `rtc` (`/watchparty/prod/livekit/*`).
+- [FE-Layout] Menambah dukungan video chat lokal di mock server: route `POST /rooms/{roomId}/rtc-token` menerbitkan JWT LiveKit (HS256) sesuai `docs/contracts/openapi.yaml` — `identity` = participantId, `room` = roomId, grant `roomJoin`/`canPublish`/`canSubscribe` tanpa `canPublishData`, TTL 10 menit. Selftest bertambah 1 langkah (23 langkah, semua lulus).
+- [FE-Layout] Mock sekarang membalas `404 NOT_FOUND` (JSON) untuk route tak dikenal; sebelumnya membalas 200 teks biasa sehingga kegagalan `rtc-token` tidak terlihat. README mock menjelaskan cara menjalankan `livekit-server --dev` dan variabel `MOCK_LIVEKIT_*`.
+- [FE-Layout] Verifikasi di browser: `rtc-token` diterima, LiveKit tersambung, tombol mic/kamera aktif, dan tile peserta muncul. Pesan "Izin mikrofon ditolak oleh browser" muncul saat izin tidak diberikan — penanganan graceful tetap benar.
+
+**Keputusan + alasan**
+- Fallback `DEFAULT_CATALOG_ITEMS` hanya berlaku di mode lokal/unit test (non-Lambda) — mencegah katalog produksi menampilkan film yang file HLS-nya belum terunggah ke S3 (`manifestLoadError`).
+- Modul `api` membaca parameter SSM LiveKit dari output modul `rtc` (`/watchparty/prod/livekit/api_key` dan `api_secret`) — menyamakan signing key token dengan instance EC2 LiveKit yang sudah berjalan tanpa me-recreate instance.
+- Memisahkan flag statis `enable_custom_domain` (`bool`) dari nilai computed `acm_certificate_arn` dan `route53_zone_id` untuk kontrol `count` di modul `api` dan `realtime` (dilengkapi `lifecycle { precondition }`) — menghindari error `Invalid count argument` saat ARN sertifikat atau zone ID belum ada di state (`(known after apply)`).
+- Tetap memakai Same-Origin CloudFront (`https://watchparty.chescloud.my.id`) untuk request REST SPA sambil mengaktifkan domain `api.` dan `ws.` sesuai ADR-0006 — mencegah hambatan cross-origin pada signed cookies `CloudFront-*` sekaligus memperbaiki error `NXDOMAIN` pada WebSocket.
+- Handler `ws_*` memprioritaskan `WS_MANAGEMENT_ENDPOINT` dibanding `requestContext.domainName` — mencegah kegagalan panggilan `@connections` saat client memakai custom domain `ws.`.
+- LiveKit dev server dijalankan di luar repo (`livekit-server --dev`, kredensial `devkey`/`secret`) dan tidak di-commit — binary ±55 MB dan khusus mesin developer; mock bisa diarahkan ke instance lain lewat `MOCK_LIVEKIT_*`.
+- Tidak menyentuh `CenterTheater` atau komponen video lain; perubahan hanya di `frontend/mock-server/` agar batas kerja FE-Player tetap dihormati.
+
+**Blocker**
+- Menunggu rebuild paket Lambda (`backend/dist/*.zip`) dan eksekusi `terraform plan`/`apply` di AWS produksi.
+
+**Berikutnya**
+- [Platform] Review `terraform plan`, terapkan `terraform apply`, dan uji E2E koneksi WebSocket, signed cookies HLS, chat, serta LiveKit di produksi.
+- [FE-Layout] Uji video chat dua perangkat di lokal (terima izin mic/kamera di browser) dan uji ulang di produksi setelah login Cognito.
+=======
 - [FE-Layout] Menambah dukungan video chat lokal di mock server: route `POST /rooms/{roomId}/rtc-token` menerbitkan JWT LiveKit (HS256) sesuai `docs/contracts/openapi.yaml` — `identity` = participantId, `room` = roomId, grant `roomJoin`/`canPublish`/`canSubscribe` tanpa `canPublishData`, TTL 10 menit. Selftest bertambah 1 langkah (23 langkah, semua lulus).
 - [FE-Layout] Mock sekarang membalas `404 NOT_FOUND` (JSON) untuk route tak dikenal; sebelumnya membalas 200 teks biasa sehingga kegagalan `rtc-token` tidak terlihat. README mock menjelaskan cara menjalankan `livekit-server --dev` dan variabel `MOCK_LIVEKIT_*`.
 - [FE-Layout] Verifikasi di browser: `rtc-token` diterima, LiveKit tersambung, tombol mic/kamera aktif, dan tile peserta muncul. Pesan "Izin mikrofon ditolak oleh browser" muncul saat izin tidak diberikan — penanganan graceful tetap benar.
@@ -64,6 +87,7 @@ Aturan:
 
 **Berikutnya**
 - [FE-Layout] Menunggu keputusan apakah layar Beranda (homescreen) akan diintegrasikan sebagai tampilan awal di `App.tsx` versi baru.
+>>>>>>> origin/main
 
 ---
 

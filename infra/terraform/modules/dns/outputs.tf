@@ -17,3 +17,8 @@ output "acm_certificate_arn" {
   description = "ARN of the CloudFront ACM certificate in us-east-1"
   value       = aws_acm_certificate_validation.cloudfront.certificate_arn
 }
+
+output "regional_acm_certificate_arn" {
+  description = "ARN of the regional ACM certificate in ap-southeast-1 for api and ws custom domains"
+  value       = aws_acm_certificate_validation.regional.certificate_arn
+}

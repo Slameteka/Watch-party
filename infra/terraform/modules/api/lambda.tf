@@ -33,8 +33,8 @@ resource "aws_lambda_function" "rest_api" {
       ROOM_MAX_PARTICIPANTS       = tostring(var.room_max_participants)
       ROOM_TOKEN_SECRET_NAME      = "/${var.project_name}/${var.env}/room-token-signing-key"
       CLOUDFRONT_PRIVATE_KEY_NAME = "/${var.project_name}/${var.env}/cloudfront-signing-private-key"
-      LIVEKIT_API_KEY_NAME        = "/${var.project_name}/${var.env}/livekit-api-key"
-      LIVEKIT_API_SECRET_NAME     = "/${var.project_name}/${var.env}/livekit-api-secret"
+      LIVEKIT_API_KEY_NAME        = var.livekit_api_key_ssm_name != "" ? var.livekit_api_key_ssm_name : "/${var.project_name}/${var.env}/livekit-api-key"
+      LIVEKIT_API_SECRET_NAME     = var.livekit_api_secret_ssm_name != "" ? var.livekit_api_secret_ssm_name : "/${var.project_name}/${var.env}/livekit-api-secret"
       CLOUDFRONT_KEY_PAIR_ID      = var.cloudfront_key_pair_id
       CLOUDFRONT_DOMAIN           = var.app_domain
       LIVEKIT_URL                 = var.livekit_url != "" ? var.livekit_url : "wss://rtc.${var.app_domain}"

@@ -4,7 +4,11 @@ from typing import Any
 
 from aws_lambda_powertools import Logger
 
-from core.broadcast.gateway import broadcast_to_room, send_to_connection
+from core.broadcast.gateway import (
+    broadcast_to_room,
+    resolve_ws_management_endpoint,
+    send_to_connection,
+)
 from core.errors import RoomFullError
 from core.models.common import Role
 from core.models.websocket import (
@@ -22,12 +26,6 @@ from core.repository.room_repo import RoomRepository
 logger = Logger(service="ws-connect")
 conn_repo = ConnectionRepository()
 room_repo = RoomRepository()
-
-
-def get_apigw_endpoint(event: dict[str, Any]) -> str:
-    domain = event["requestContext"]["domainName"]
-    stage = event["requestContext"]["stage"]
-    return f"https://{domain}/{stage}"
 
 
 def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
@@ -50,7 +48,7 @@ def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
     except RoomFullError:
         return {"statusCode": 403, "body": "Room is full"}
 
-    endpoint_url = get_apigw_endpoint(event)
+    endpoint_url = resolve_ws_management_endpoint(event)
     now_ms = current_epoch_ms()
 
     # Case 1: Replaced previous connection
