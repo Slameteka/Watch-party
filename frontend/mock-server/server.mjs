@@ -1,10 +1,10 @@
 // Mock WebSocket server for frontend development (protocol v1).
 //
 // Source of truth: docs/contracts/ws-messages.md and ws-messages.schema.json.
-// This is NOT the real backend: one in-memory room, no REST, no real auth.
+// This is NOT the real backend: one in-memory room, partial REST, no real auth.
 // The token is "<role>" or "<role>-<name>", for example "host" or "viewer-bimo".
 
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash, createHmac, randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 import { pathToFileURL } from 'node:url'
 import { WebSocket, WebSocketServer } from 'ws'
@@ -33,6 +33,14 @@ const RATE_LIMITS = {
 }
 
 const ROOM_ID = 'MockRoom0001'
+
+// Local LiveKit dev server (`livekit-server --dev`) uses these placeholder credentials.
+// Override with env vars when pointing at another local instance.
+const LIVEKIT_URL = process.env.MOCK_LIVEKIT_URL ?? 'ws://localhost:7880'
+const LIVEKIT_API_KEY = process.env.MOCK_LIVEKIT_API_KEY ?? 'devkey'
+const LIVEKIT_API_SECRET = process.env.MOCK_LIVEKIT_API_SECRET ?? 'secret'
+// TTL from docs/contracts/openapi.yaml (POST /rooms/{roomId}/rtc-token): 10 minutes.
+const LIVEKIT_TOKEN_TTL_MS = 10 * 60 * 1000
 
 const DEFAULT_MEDIA = {
   mediaId: 'big-buck-bunny',
@@ -171,6 +179,36 @@ function identityFromToken(token) {
   const displayName = cleaned.charAt(0).toUpperCase() + cleaned.slice(1)
   const participantId = `p_${createHash('sha256').update(token).digest('hex').slice(0, 16)}`
   return { participantId, displayName, role }
+}
+
+function base64UrlJson(value) {
+  return Buffer.from(JSON.stringify(value)).toString('base64url')
+}
+
+// LiveKit access token (HS256) for local development. Claims follow
+// docs/contracts/openapi.yaml: identity = participantId, room = roomId,
+// name = displayName, and no canPublishData (chat goes through the WebSocket).
+function signLiveKitToken({ identity, name, roomId, ttlMs = LIVEKIT_TOKEN_TTL_MS }) {
+  const nowSec = Math.floor(Date.now() / 1000)
+  const header = base64UrlJson({ alg: 'HS256', typ: 'JWT' })
+  const payload = base64UrlJson({
+    iss: LIVEKIT_API_KEY,
+    sub: identity,
+    name,
+    nbf: nowSec - 5,
+    exp: nowSec + Math.floor(ttlMs / 1000),
+    video: {
+      room: roomId,
+      roomJoin: true,
+      canPublish: true,
+      canSubscribe: true,
+      canPublishData: false,
+    },
+  })
+  const signature = createHmac('sha256', LIVEKIT_API_SECRET)
+    .update(`${header}.${payload}`)
+    .digest('base64url')
+  return `${header}.${payload}.${signature}`
 }
 
 /**
@@ -470,14 +508,20 @@ export function createMockServer({
       return
     }
 
-    const route = url.pathname.match(/^\/rooms\/([^/]+)\/(join|session\/refresh|media-cookies)$/)
+    const route = url.pathname.match(
+      /^\/rooms\/([^/]+)\/(join|session\/refresh|media-cookies|rtc-token)$/,
+    )
     if (request.method === 'GET' && url.pathname === '/health') {
       json(200, { status: 'ok' })
       return
     }
-    if (request.method !== 'POST' || !route) {
+    if (request.method === 'GET' && url.pathname === '/') {
       response.writeHead(200, { ...cors, 'content-type': 'text/plain; charset=utf-8' })
       response.end('Watch Party mock server. REST: POST /rooms/{id}/join. WebSocket: /?token=host\n')
+      return
+    }
+    if (request.method !== 'POST' || !route) {
+      fail(404, 'NOT_FOUND', `Unknown route: ${request.method} ${url.pathname}`)
       return
     }
     if (route[1] !== ROOM_ID) {
@@ -497,6 +541,20 @@ export function createMockServer({
         response.writeHead(204, cors)
         response.end()
         return
+      }
+
+      if (route[2] === 'rtc-token') {
+        if (!bearer) return fail(401, 'UNAUTHORIZED', 'Missing room token.')
+        const known = identityFromToken(bearer[1])
+        return json(200, {
+          token: signLiveKitToken({
+            identity: known.participantId,
+            name: known.displayName,
+            roomId: ROOM_ID,
+          }),
+          url: LIVEKIT_URL,
+          expiresAtMs: Date.now() + LIVEKIT_TOKEN_TTL_MS,
+        })
       }
 
       let identity

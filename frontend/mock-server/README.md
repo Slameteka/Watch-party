@@ -18,7 +18,7 @@ Server berjalan di `ws://localhost:8787/`. Ganti port dengan `PORT=9000 npm star
 
 ## Token
 
-Tidak ada REST dan tidak ada autentikasi. Token di query string menentukan peran dan nama:
+Tidak ada autentikasi asli dan REST-nya hanya tiruan minimal. Token di query string menentukan peran dan nama:
 
 | Token | Peran | Nama tampil |
 |---|---|---|
@@ -43,7 +43,7 @@ Setelah koneksi terbuka, kirim `session.resume`. Server membalas `room.snapshot`
 
 ## Yang tidak disimulasikan
 
-REST (`/rooms`, `/join`, `session/refresh`), signed cookies, kapasitas room, room expired, kick, LiveKit. Semua state ada di memori dan hilang saat server dimatikan. Hanya ada satu room (`MockRoom0001`), film awal Big Buck Bunny (596 detik).
+REST lengkap (`/rooms`, kick, moderasi), signed cookies, kapasitas room, dan room expired. Semua state ada di memori dan hilang saat server dimatikan. Hanya ada satu room (`MockRoom0001`), film awal Big Buck Bunny (596 detik).
 
 Ubah film dengan environment variable:
 
@@ -53,13 +53,35 @@ MOCK_PLAYBACK_URL=https://contoh.com/master.m3u8 MOCK_DURATION_SEC=888 npm start
 
 URL HLS bawaan adalah stream uji publik. Pastikan durasinya sesuai dengan `MOCK_DURATION_SEC`, karena `positionSec` yang melebihi durasi ditolak.
 
+## Video chat lokal (opsional)
+
+Tombol mikrofon dan kamera hanya aktif bila ada server LiveKit. Mock sudah mengikuti kontrak `POST /rooms/{roomId}/rtc-token` dan menandatangani token LiveKit dengan kredensial dev.
+
+1. Unduh `livekit-server` untuk OS-mu dari [rilis LiveKit](https://github.com/livekit/livekit/releases) (misalnya `livekit_1.13.11_windows_amd64.zip`).
+2. Jalankan dalam mode dev:
+
+   ```bash
+   livekit-server --dev --bind 127.0.0.1
+   ```
+
+   Mode dev memakai kredensial tetap `devkey` / `secret` di port `7880`.
+3. Jalankan mock (`npm start`) dan frontend (`npm run dev`) seperti biasa. Token otomatis memakai `ws://localhost:7880`.
+
+Tanpa LiveKit, mock tetap mengeluarkan token yang valid, tetapi koneksi WebRTC gagal dan UI menampilkan "Video chat sedang tidak tersedia". Film, chat, dan sinkronisasi tetap berjalan normal.
+
+| Variabel | Default | Fungsi |
+|---|---|---|
+| `MOCK_LIVEKIT_URL` | `ws://localhost:7880` | URL LiveKit yang dikirim ke frontend. |
+| `MOCK_LIVEKIT_API_KEY` | `devkey` | API key untuk menandatangani token. |
+| `MOCK_LIVEKIT_API_SECRET` | `secret` | API secret untuk menandatangani token. |
+
 ## Test
 
 ```bash
 npm test
 ```
 
-Test menjalankan skenario end-to-end (20 langkah) dan memvalidasi **setiap pesan dari server** terhadap `ws-messages.schema.json`. Jika kontrak berubah, jalankan ulang test ini.
+Test menjalankan skenario end-to-end (23 langkah) dan memvalidasi **setiap pesan dari server** terhadap `ws-messages.schema.json`. Jika kontrak berubah, jalankan ulang test ini.
 
 ## Selisih dengan backend asli
 

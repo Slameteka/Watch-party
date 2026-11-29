@@ -2,6 +2,7 @@
 // Every message sent by the server is validated against docs/contracts/ws-messages.schema.json.
 
 import assert from 'node:assert/strict'
+import { createHmac } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import Ajv2020 from 'ajv/dist/2020.js'
 import addFormats from 'ajv-formats'
@@ -404,6 +405,37 @@ await step('REST: validation, unknown room, media-cookies, refresh', async () =>
   })
   assert.equal(refreshed.status, 200)
   assert.equal((await refreshed.json()).role, 'host')
+})
+
+await step('REST: rtc-token issues a LiveKit JWT for local video chat', async () => {
+  const httpUrl = `http://localhost:${server.port}`
+  const post = (path, init = {}) => fetch(`${httpUrl}${path}`, { method: 'POST', ...init })
+
+  assert.equal((await post('/rooms/MockRoom0001/rtc-token')).status, 401)
+
+  const res = await post('/rooms/MockRoom0001/rtc-token', {
+    headers: { authorization: 'Bearer viewer-bimo' },
+  })
+  assert.equal(res.status, 200)
+  const body = await res.json()
+  assert.equal(body.url, 'ws://localhost:7880')
+  assert.ok(body.expiresAtMs > Date.now())
+
+  const [header, payload, signature] = body.token.split('.')
+  const expected = createHmac('sha256', 'secret').update(`${header}.${payload}`).digest('base64url')
+  assert.equal(signature, expected)
+
+  const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'))
+  assert.equal(claims.iss, 'devkey')
+  assert.match(claims.sub, /^p_[0-9a-f]{16}$/)
+  assert.equal(claims.video.room, 'MockRoom0001')
+  assert.equal(claims.video.roomJoin, true)
+  assert.equal(claims.video.canPublish, true)
+  assert.equal(claims.video.canSubscribe, true)
+  assert.equal(claims.video.canPublishData, false)
+
+  // Unknown routes must fail loudly instead of returning the help text with 200.
+  assert.equal((await post('/rooms/MockRoom0001/nope')).status, 404)
 })
 
 await step('every server message matched ws-messages.schema.json', async () => {
